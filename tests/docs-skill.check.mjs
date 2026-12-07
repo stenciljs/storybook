@@ -10,6 +10,7 @@ for (const pkg of ['example', 'example-lazy']) {
   assert.doesNotMatch(run('skills', 'component-docs'), /no component docs/, `${pkg}: skill is disabled`);
   const show = run('tools', 'docs', 'show', '--id', 'mycomponent');
   assert.match(show, /booleanTest\?: boolean/, `${pkg}: props missing`);
+  assert.match(run('tools', 'docs', 'show', '--id', 'mycomponentfactory'), /boolean-test="false"/, `${pkg}: false arg dropped from snippet`);
   assert.match(show, /<my-component first="John" last="Doe" middle="Michael"><\/my-component>/, `${pkg}: story snippet missing`);
 }
 console.log('component-docs skill ok');

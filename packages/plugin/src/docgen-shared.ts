@@ -44,7 +44,7 @@ export const resolveComponent = (csf: CsfFile, docs: JsonDocs, rootDir: string, 
   }
 
   // `component: 'my-component'` (tag name, e.g. lazy builds).
-  const node = (csf as any)._metaNode?.properties?.find((p: any) => p.key?.name === 'component')?.value;
-  const tag = typeof node?.value === 'string' ? node.value : undefined;
+  const node = csf._metaAnnotations.component;
+  const tag = node?.type === 'Literal' && typeof node.value === 'string' ? node.value : undefined;
   return tag && (docs.components.find((c) => c.tag.toLowerCase() === tag.toLowerCase()) ?? tag);
 };
