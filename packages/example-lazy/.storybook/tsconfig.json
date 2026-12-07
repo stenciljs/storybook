@@ -8,5 +8,5 @@
     "rootDir": "../"
   },
   "exclude": ["../**/*.spec.ts", "../**/*.test.ts", "../**/*.spec.tsx", "../**/*.test.tsx"],
-  "include": ["../src/**/*.stories.ts", "../src/**/*.stories.tsx", "../src/**/*.stories.mdx", "**/*.ts", "**/*.tsx", "main.js"]
+  "include": ["../src/**/*.stories.ts", "../src/**/*.stories.tsx", "../stories/*.stories.tsx", "../src/**/*.stories.mdx", "**/*.ts", "**/*.tsx", "main.js"]
 }

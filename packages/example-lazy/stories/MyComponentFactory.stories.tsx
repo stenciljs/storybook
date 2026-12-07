@@ -1,0 +1,19 @@
+import type { JSX } from '../src/components';
+import preview from '../.storybook/preview';
+
+// CSF Factories: the same component as MyComponent.stories.tsx, written with `definePreview`.
+const meta = preview.meta<JSX.MyComponent>({
+  title: 'MyComponentFactory',
+  component: 'my-component',
+  parameters: {
+    layout: 'centered',
+  },
+});
+
+export const Primary = meta.story({
+  args: {
+    first: 'John',
+    last: 'Doe',
+    middle: 'Michael',
+  },
+});

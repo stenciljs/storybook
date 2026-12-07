@@ -72,6 +72,31 @@ Each story also gets a code snippet: its `parameters.docs.source.code` or `rende
 
 Rebuild Stencil to refresh the docs. Without the file, the skill reports that there are no component docs.
 
+## CSF Factories
+
+Use `definePreview` in `.storybook/preview.ts` and write stories with `preview.meta()` and `meta.story()`:
+
+```ts
+// .storybook/preview.ts
+import { definePreview } from '@stencil/storybook-plugin';
+
+export default definePreview({ addons: [], parameters: { layout: 'centered' } });
+```
+
+```tsx
+// my-component.stories.tsx
+import preview from '../.storybook/preview';
+import type { JSX } from './components';
+
+const meta = preview.meta<JSX.MyComponent>({ component: 'my-component' });
+
+export const Primary = meta.story({ args: { first: 'John' } });
+```
+
+Give the component's props as the type argument of `meta()`.
+
+Stories import the preview file, and the preview imports `dist/custom-elements.json`. A story under Stencil's `src` is compiled by Stencil, which would then need that file before it has written it. Keep factory stories outside `src` (the examples use a `stories` folder and add it to `stories` in `main.ts`).
+
 ## Usage
 
 A basic story will look like this:
