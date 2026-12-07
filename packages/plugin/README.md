@@ -54,6 +54,22 @@ This will automatically populate:
 - Slots documentation
 - CSS custom properties
 
+## Component docs for AI agents
+
+Storybook 11 ships a `component-docs` skill (`npx storybook skills component-docs`) that lets an AI agent look up your components' props, events and slots. The plugin feeds it from Stencil's `docs-json` output, so add that output target to `stencil.config.ts`:
+
+```ts
+outputTargets: [{ type: 'docs-json', file: 'dist/custom-elements.json' }],
+```
+
+The plugin looks for `dist/custom-elements.json` by default. If you write it elsewhere, point to it (relative to the project root) in `.storybook/main.ts`:
+
+```ts
+framework: { name: '@stencil/storybook-plugin', options: { docsJson: 'dist/docs.json' } },
+```
+
+Rebuild Stencil to refresh the docs. Without the file, the skill reports that there are no component docs.
+
 ## Usage
 
 A basic story will look like this:

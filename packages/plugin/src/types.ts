@@ -85,7 +85,20 @@ export type Loader<TArgs = StrictArgs> = LoaderFunction<StencilRenderer<TArgs>, 
 export type StoryContext<TArgs = StrictArgs> = GenericStoryContext<StencilRenderer<TArgs>, TArgs>;
 
 export type StorybookConfig = Omit<StorybookConfigBase, 'framework'> & {
-  framework: '@stencil/storybook-plugin' | { name: '@stencil/storybook-plugin' };
+  framework:
+    | '@stencil/storybook-plugin'
+    | {
+        name: '@stencil/storybook-plugin';
+        options?: {
+          /**
+           * Path to Stencil's `docs-json` output, relative to the project root. Used to
+           * give AI agents component docs (`npx storybook skills component-docs`).
+           *
+           * @default 'dist/custom-elements.json'
+           */
+          docsJson?: string;
+        };
+      };
 } & StorybookConfigVite;
 
 /**
