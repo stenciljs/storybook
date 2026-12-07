@@ -40,7 +40,9 @@ const elementFromArgs = (tag: string, props: JsonDocsComponent['props'], args: R
       skipped.push(name);
     } else if (value === true) {
       attributes.push(attr);
-    } else if (value !== false) {
+    } else {
+      // `false` is printed too: Stencil reads `attr="false"` as false, and a boolean prop
+      // that defaults to true needs it.
       attributes.push(`${attr}="${escapeAttr(String(value))}"`);
     }
   }

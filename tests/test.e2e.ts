@@ -7,9 +7,11 @@ function getPropInput(label: string, inputTagName = 'textarea') {
 
 async function setPropInput(label: string, value: string, inputTagName = 'textarea') {
   const input = getPropInput(label, inputTagName);
-  // focus via JS: Storybook 11's floating Save/Reset bar can intercept real clicks on lower controls
-  await browser.execute((el) => (el as HTMLElement).focus(), await input);
-  await browser.keys([Key.Ctrl, 'a']);
+  // focus and select via JS: Storybook 11's floating Save/Reset bar can intercept real clicks on lower controls
+  await browser.execute((el) => {
+    (el as HTMLTextAreaElement).focus();
+    (el as HTMLTextAreaElement).select();
+  }, await input);
   await browser.keys([Key.Backspace]);
   await input.setValue(value);
 }
@@ -78,5 +80,29 @@ describe('StencilJS Storybook', () => {
 
     await expect($('my-component')).toBeExisting();
     expect(await $('my-component').getHTML()).toContain('John Michael Doe');
+  });
+
+  it('keeps the Code panel in sync with the controls and the slots', async () => {
+    const codePanel = () =>
+      browser.execute(() => [...document.querySelectorAll('pre')].map((e) => e.textContent).join('\n'));
+    const openTab = (name: string) =>
+      browser.execute(
+        (n) => [...document.querySelectorAll('[role=tab]')].find((e) => e.textContent?.trim() === n)?.click(),
+        name,
+      );
+
+    await browser.url(`/?path=/story/myslotted--strings`);
+    await browser.pause(3000);
+    await openTab('Code');
+    await browser.pause(1000);
+    await expect(await codePanel()).toContain('<span slot="another">');
+
+    await browser.url(`/?path=/story/mycomponent--primary`);
+    await browser.pause(3000);
+    await openTab('Controls');
+    await setPropInput('first', 'Zed');
+    await openTab('Code');
+    await browser.pause(1000);
+    await expect(await codePanel()).toContain('first="Zed"');
   });
 });

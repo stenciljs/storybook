@@ -16,5 +16,6 @@ export const Primary = meta.story({
     first: 'John',
     last: 'Doe',
     middle: 'Michael',
+    booleanTest: false,
   },
 });

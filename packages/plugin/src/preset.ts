@@ -240,6 +240,8 @@ export const isDocgenProviderEnabled = async (_existing: boolean, options: Optio
 export const features = async (existing: object) => ({
   ...existing,
   componentsManifest: true,
+  // The plugin writes no snippet templates, so the Code panel keeps the snippet the preview renders.
+  experimentalLiveServerSnippets: false,
 });
 
 export const experimental_docgenProvider = async (existing: any[] = [], options: Options) => [
