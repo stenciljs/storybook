@@ -191,7 +191,7 @@ export const wizard: StencilWizardPlugin = {
 
       const s = spinner();
       s.start('Installing dependencies');
-      await nypm.addDependency(['storybook', '@storybook/addon-links', '@storybook/addon-docs'], {
+      await nypm.addDependency(['storybook@^11', '@storybook/addon-links@^11', '@storybook/addon-docs@^11'], {
         cwd: rootDir,
         dev: true,
       });

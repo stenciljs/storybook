@@ -42,7 +42,7 @@
     "@wdio/mocha-framework": "^9.32.0",
     "@wdio/spec-reporter": "^9.32.0",
     "npm-run-all2": "^7.0.2",
-    "typescript": "~5.8.3",
+    "typescript": "~5.9.3",
     "webdriverio": "^9.32.0"
   },
   "packageManager": "pnpm@10.10.0",

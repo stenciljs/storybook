@@ -1,5 +1,10 @@
-import { global } from '@storybook/global';
 import type { Package } from 'custom-elements-manifest';
+
+// Storybook 11 deprecates `@storybook/global` in favour of `globalThis`.
+const global = globalThis as typeof globalThis & {
+  __STORYBOOK_CUSTOM_ELEMENTS__?: any;
+  __STORYBOOK_CUSTOM_ELEMENTS_MANIFEST__?: Package;
+};
 
 export function isValidComponent(tagName: string) {
   if (!tagName) {

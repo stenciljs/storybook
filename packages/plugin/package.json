@@ -61,15 +61,14 @@
   },
   "dependencies": {
     "@stencil/unplugin": "^5.0.0-rc.12",
-    "@storybook/builder-vite": "^10.4.6",
-    "@storybook/global": "^5.0.0",
-    "@storybook/html": "^10.4.6",
+    "@storybook/builder-vite": "^11.0.3",
+    "@storybook/html": "^11.0.3",
     "preact-render-to-string": "^6.7.0",
     "react-docgen-typescript": "^2.4.0"
   },
   "peerDependencies": {
     "@stencil/core": "catalog:",
-    "storybook": "^10.0.0"
+    "storybook": "^11.0.0"
   },
   "devDependencies": {
     "@stencil/cli": "catalog:",
@@ -83,7 +82,7 @@
     "vitest": "^5.0.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "publishConfig": {
     "access": "public"
