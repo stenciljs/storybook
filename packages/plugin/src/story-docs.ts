@@ -12,8 +12,12 @@ import type { JsonDocsComponent } from '@stencil/core/internal';
 import { getComponentIdFromEntry, getStoryImportPathFromEntry } from 'storybook/internal/common';
 import { storyNameFromExport } from 'storybook/internal/csf';
 import {
+  type CsfFile,
+  type ReferenceContext,
+  type ResolvedStoryArgs,
   authoredSource,
   createStoryArgsResolver,
+  resolveObjectMembers,
   createStoryReferenceResolver,
   extractStoryJSDocInfo,
   noSnippetWarning,
@@ -26,10 +30,54 @@ import { parseStoryFile, readDocsJson, resolveComponent } from './docgen-shared'
 // Caches module resolutions across builds; each build opens its own resolver.
 const openStoryReferences = createStoryReferenceResolver();
 
+/** Removes the indent the continuation lines share, leaving the first line as is. */
+const dedent = (code: string) => {
+  const [first, ...rest] = code.split('\n');
+  const indent = Math.min(...rest.filter((l) => l.trim()).map((l) => l.match(/^\s*/)![0].length), Infinity);
+  return [first, ...rest.map((l) => l.slice(indent === Infinity ? 0 : indent))].join('\n');
+};
+
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
+/**
+ * `parameters.slots` as children, the way the renderer places them: `default` as is, any other
+ * key in a `slot="key"` element. Reads the story's slots, else the meta's. Slots it cannot read
+ * (not a string or JSX) are listed in `skipped`.
+ */
+const slotChildren = (csf: CsfFile, resolved: ResolvedStoryArgs, ctx: ReferenceContext) => {
+  const members = (node: any) => (node?.type === 'ObjectExpression' ? resolveObjectMembers(node, ctx) : undefined);
+  const slots = [resolved.storyMembers, resolved.metaMembers]
+    .map((m) => members(members(m.properties.parameters)?.properties.slots))
+    .find(Boolean);
+  const children: string[] = [];
+  const skipped: string[] = [];
+  for (const [name, node] of Object.entries<any>(slots?.properties ?? {})) {
+    // Fragments lose their wrapper, and multi-line JSX loses the indent it had in the story file.
+    const inner = (code: string) => dedent(code.replace(/^<>\s*|\s*<\/>$/g, ''));
+    const source = node?.type?.startsWith('JSX') ? csf.editor.source(node) : undefined;
+    if (node?.type === 'Literal' && typeof node.value === 'string') {
+      children.push(name === 'default' ? node.value : `<span slot="${name}">${node.value}</span>`);
+    } else if (node?.type === 'JSXFragment' && source) {
+      const body = inner(source);
+      children.push(name === 'default' ? body : `<span slot="${name}">\n${body.replace(/^/gm, '  ')}\n</span>`);
+    } else if (node?.type === 'JSXElement' && source) {
+      children.push(
+        name === 'default' ? dedent(source) : dedent(source).replace(/^<([\w-]+)/, `<$1 slot="${name}"`),
+      );
+    } else {
+      skipped.push(`slot ${name}`);
+    }
+  }
+  return { children, skipped };
+};
+
 /** `<tag attr="value">` from literal args. Anything it cannot print is listed in `skipped`. */
-const elementFromArgs = (tag: string, props: JsonDocsComponent['props'], args: Record<string, any>) => {
+const elementFromArgs = (
+  tag: string,
+  props: JsonDocsComponent['props'],
+  args: Record<string, any>,
+  children: string[] = [],
+) => {
   const attributes: string[] = [];
   const skipped: string[] = [];
   for (const [name, node] of Object.entries(args)) {
@@ -46,7 +94,9 @@ const elementFromArgs = (tag: string, props: JsonDocsComponent['props'], args: R
       attributes.push(`${attr}="${escapeAttr(String(value))}"`);
     }
   }
-  return { snippet: `<${tag}${attributes.map((a) => ` ${a}`).join('')}></${tag}>`, skipped };
+  const open = `<${tag}${attributes.map((a) => ` ${a}`).join('')}>`;
+  const body = children.length ? `\n${children.map((c) => c.replace(/^/gm, '  ')).join('\n')}\n` : '';
+  return { snippet: `${open}${body}</${tag}>`, skipped };
 };
 
 export const buildStoryDocs =
@@ -77,7 +127,9 @@ export const buildStoryDocs =
           } else if (authored.kind !== 'disabled' && render.kind === 'resolved') {
             doc.snippet = csf.editor.source(render.node);
           } else if (authored.kind !== 'disabled') {
-            const { snippet, skipped } = elementFromArgs(component.tag, component.props, resolved.args);
+            const slots = slotChildren(csf, resolved, resolver.ctx);
+            const { snippet, skipped } = elementFromArgs(component.tag, component.props, resolved.args, slots.children);
+            skipped.push(...slots.skipped);
             const unresolved = [
               ...(authored.kind === 'unresolvable' ? [authored.source] : []),
               ...resolved.unresolved,
