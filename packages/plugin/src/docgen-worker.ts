@@ -6,13 +6,12 @@
  * It maps a story file to a Stencil component and answers with the component's
  * entry in the `docs-json` output target.
  */
-import { readFileSync, statSync } from 'fs';
 import { relative, resolve } from 'path';
-import type { JsonDocs, JsonDocsComponent } from '@stencil/core/internal';
-import { createMetaComponentResolver, getComponentIdFromEntry, getStoryImportPathFromEntry } from 'storybook/internal/common';
-import { loadCsf } from 'storybook/internal/csf-tools';
+import type { JsonDocsComponent } from '@stencil/core/internal';
+import { getComponentIdFromEntry, getStoryImportPathFromEntry } from 'storybook/internal/common';
 import type { DocgenMiddleware, DocgenPayload } from 'storybook/internal/types';
 import { extractArgTypesFromElements } from './docs/custom-elements';
+import { parseStoryFile, readDocsJson, resolveComponent } from './docgen-shared';
 
 export interface DocgenWorkerOptions {
   /** Absolute path to the Stencil `docs-json` output. */
@@ -20,39 +19,6 @@ export interface DocgenWorkerOptions {
   /** Stencil project root: the `filePath` of each component is relative to it. */
   rootDir: string;
 }
-
-const stripExt = (file: string) => file.replace(/\.[cm]?[jt]sx?$/, '');
-
-// Re-read only when Stencil rewrites the file (every component rebuild in dev).
-let cache: { path: string; mtimeMs: number; docs: JsonDocs } | undefined;
-const readDocsJson = (path: string): JsonDocs | undefined => {
-  try {
-    const { mtimeMs } = statSync(path);
-    if (cache?.path !== path || cache.mtimeMs !== mtimeMs) {
-      cache = { path, mtimeMs, docs: JSON.parse(readFileSync(path, 'utf8')) };
-    }
-    return cache.docs;
-  } catch {
-    return undefined;
-  }
-};
-
-const resolveComponent = (docs: JsonDocs, rootDir: string, storyFile: string, title: string): JsonDocsComponent | string | undefined => {
-  const csf = loadCsf(readFileSync(storyFile, 'utf8'), { makeTitle: () => title, fileName: storyFile }).parse();
-
-  // `component: MyComponent` (constructor): follow the import to the declaring
-  // file and match it to the component's `filePath`.
-  const resolved = createMetaComponentResolver()(csf, storyFile);
-  if ('component' in resolved && resolved.component.path) {
-    const declaring = stripExt(resolved.component.path);
-    const found = docs.components.find((c) => stripExt(resolve(rootDir, c.filePath)) === declaring);
-    if (found) return found;
-  }
-
-  // `component: 'my-component'` (tag name, e.g. lazy builds).
-  const node = (csf as any)._metaNode?.properties?.find((p: any) => p.key?.name === 'component')?.value;
-  return typeof node?.value === 'string' ? node.value : undefined;
-};
 
 const jsDocTags = (component: JsonDocsComponent) =>
   component.docsTags.reduce<Record<string, string[]>>((tags, { name, text }) => {
@@ -104,22 +70,14 @@ export const createDocgenProvider =
     if (!storyPath || !docs) return next(input);
 
     const id = getComponentIdFromEntry(input.entry);
-    let component: ReturnType<typeof resolveComponent>;
-    try {
-      component = resolveComponent(docs, rootDir, resolve(process.cwd(), storyPath), input.entry.title);
-    } catch {
-      return next(input);
-    }
+    const csf = parseStoryFile(resolve(process.cwd(), storyPath), input.entry.title);
+    const component = csf && resolveComponent(csf, docs, rootDir, resolve(process.cwd(), storyPath));
     if (!component) return next(input);
 
-    const found =
-      typeof component === 'string'
-        ? docs.components.find((c) => c.tag.toLowerCase() === component.toLowerCase())
-        : component;
-    if (!found) {
+    if (typeof component === 'string') {
       return {
         id,
-        name: component as string,
+        name: component,
         path: storyPath,
         jsDocTags: {},
         error: {
@@ -129,6 +87,7 @@ export const createDocgenProvider =
       } satisfies DocgenPayload;
     }
 
+    const found = component;
     return {
       id,
       name: found.tag,

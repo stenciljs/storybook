@@ -8,6 +8,8 @@ for (const pkg of ['example', 'example-lazy']) {
     execFileSync('npx', ['storybook', ...args], { cwd: new URL(`../packages/${pkg}/`, import.meta.url), encoding: 'utf8' });
 
   assert.doesNotMatch(run('skills', 'component-docs'), /no component docs/, `${pkg}: skill is disabled`);
-  assert.match(run('tools', 'docs', 'show', '--id', 'mycomponent'), /booleanTest\?: boolean/, `${pkg}: props missing`);
+  const show = run('tools', 'docs', 'show', '--id', 'mycomponent');
+  assert.match(show, /booleanTest\?: boolean/, `${pkg}: props missing`);
+  assert.match(show, /<my-component first="John" last="Doe" middle="Michael"><\/my-component>/, `${pkg}: story snippet missing`);
 }
 console.log('component-docs skill ok');
