@@ -68,6 +68,8 @@ The plugin looks for `dist/custom-elements.json` by default. If you write it els
 framework: { name: '@stencil/storybook-plugin', options: { docsJson: 'dist/docs.json' } },
 ```
 
+Each story also gets a code snippet: its `parameters.docs.source.code` or `render` function as written, or otherwise an element built from the story's literal args (`<my-component first="Jane"></my-component>`). Args the plugin cannot print this way are listed in a warning.
+
 Rebuild Stencil to refresh the docs. Without the file, the skill reports that there are no component docs.
 
 ## Usage

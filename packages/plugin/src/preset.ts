@@ -10,7 +10,9 @@ import stencil from '@stencil-community/unplugin-stencil/vite';
 import { fileURLToPath } from 'url';
 import type { HmrContext, Plugin, ViteDevServer } from 'vite';
 import { mergeConfig } from 'vite';
-import type { Options } from 'storybook/internal/types';
+import { createWorkerGatedStoryDocsProvider } from 'storybook/internal/core-server';
+import type { Options, StoryDocsProvider } from 'storybook/internal/types';
+import { buildStoryDocs } from './story-docs';
 import { StorybookConfig } from './types';
 
 const require = createRequire(import.meta.url);
@@ -28,6 +30,8 @@ const getDocsJson = async (options: Options) => {
   const rootDir = resolve(options.configDir, '..');
   return { rootDir, docsJsonPath: resolve(rootDir, frameworkOptions?.docsJson ?? DEFAULT_DOCS_JSON) };
 };
+
+const DOCGEN_WORKER = join(__dirname, 'docgen-worker.js');
 
 const UNPLUGIN_STENCIL_NAME = '@stencil-community/unplugin-stencil';
 
@@ -238,7 +242,7 @@ export const features = async (existing: object) => ({
 export const experimental_docgenProvider = async (existing: any[] = [], options: Options) => [
   ...existing,
   {
-    moduleSpecifier: join(__dirname, 'docgen-worker.js'),
+    moduleSpecifier: DOCGEN_WORKER,
     options: await getDocsJson(options),
   },
 ];
@@ -249,3 +253,11 @@ export const experimental_manifests = async (existing: Record<string, unknown> =
     ? existing
     : { ...existing, components: { v: 0, components: {}, meta: { docgen: 'custom-elements-manifest', durationMs: 0 } } };
 };
+
+/** Story snippets (`docs show`). Only runs when our docgen worker is registered. */
+export const experimental_storyDocsProvider = (next: StoryDocsProvider, options: Options) =>
+  createWorkerGatedStoryDocsProvider({
+    label: 'Stencil',
+    docgenWorker: DOCGEN_WORKER,
+    build: async (input) => buildStoryDocs(await getDocsJson(options))(input),
+  })(next, options);
