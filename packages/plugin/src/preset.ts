@@ -48,6 +48,9 @@ export const viteFinal: StorybookConfig['viteFinal'] = async (defaultConfig, { c
     build: {
       target: 'es2020',
     },
+    // Vite 8 (Oxc) adds a `__source` prop to JSX in dev, which Stencil's `h()`
+    // renders as an attribute. Vite 6/7 ignore this key.
+    oxc: { jsx: { development: false } },
     plugins: [
       stencil({
         rootPath: defaultConfig.root,
