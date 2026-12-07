@@ -70,7 +70,7 @@ framework: { name: '@stencil/storybook-plugin', options: { docsJson: 'dist/docs.
 
 Each story also gets a code snippet: its `parameters.docs.source.code` or `render` function as written, or otherwise an element built from the story's literal args (`<my-component first="Jane"></my-component>`). Args the plugin cannot print this way are listed in a warning.
 
-These snippets are for AI agents (`docs show`) and are static: they leave out `parameters.slots`, and a story with a `render` function returns the function as written, with `{...args}` unfilled. The Code panel in the Storybook UI is separate and keeps following the controls and slots.
+These snippets are for AI agents (`docs show`) and are static. `parameters.slots` are printed as children (`default` as is, any other key in a `slot="key"` element), when they are strings or JSX. A story with a `render` function returns the function as written, with `{...args}` unfilled. The Code panel in the Storybook UI is separate and keeps following the controls and slots.
 
 Rebuild Stencil to refresh the docs. Without the file, the skill reports that there are no component docs.
 
