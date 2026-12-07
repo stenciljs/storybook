@@ -2,7 +2,7 @@
  * we can't prefix the Node.js imports with `node:` because it will break
  * within Storybook due to its Vite setup.
  */
-import { readFileSync, utimesSync } from 'fs';
+import { existsSync, readFileSync, utimesSync } from 'fs';
 import { createRequire } from 'module';
 import { dirname, join, resolve, sep } from 'path';
 import { getComponentStyleDependencies, stencilBuildEvents } from '@stencil-community/unplugin-stencil';
@@ -10,6 +10,9 @@ import stencil from '@stencil-community/unplugin-stencil/vite';
 import { fileURLToPath } from 'url';
 import type { HmrContext, Plugin, ViteDevServer } from 'vite';
 import { mergeConfig } from 'vite';
+import { createWorkerGatedStoryDocsProvider } from 'storybook/internal/core-server';
+import type { Options, StoryDocsProvider } from 'storybook/internal/types';
+import { buildStoryDocs } from './story-docs';
 import { StorybookConfig } from './types';
 
 const require = createRequire(import.meta.url);
@@ -18,6 +21,17 @@ const getAbsolutePath = <I extends string>(input: I): I => dirname(require.resol
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const renderer = join(__dirname, 'entry-preview.js');
+
+const DEFAULT_DOCS_JSON = 'dist/custom-elements.json';
+
+/** Stencil `docs-json` output (see `framework.options.docsJson`), and the project root it is relative to. */
+const getDocsJson = async (options: Options) => {
+  const frameworkOptions = (await options.presets.apply('frameworkOptions')) as { docsJson?: string } | null;
+  const rootDir = resolve(options.configDir, '..');
+  return { rootDir, docsJsonPath: resolve(rootDir, frameworkOptions?.docsJson ?? DEFAULT_DOCS_JSON) };
+};
+
+const DOCGEN_WORKER = join(__dirname, 'docgen-worker.js');
 
 const UNPLUGIN_STENCIL_NAME = '@stencil-community/unplugin-stencil';
 
@@ -34,6 +48,9 @@ export const viteFinal: StorybookConfig['viteFinal'] = async (defaultConfig, { c
     build: {
       target: 'es2020',
     },
+    // Vite 8 (Oxc) adds a `__source` prop to JSX in dev, which Stencil's `h()`
+    // renders as an attribute. Vite 6/7 ignore this key.
+    oxc: { jsx: { development: false } },
     plugins: [
       stencil({
         rootPath: defaultConfig.root,
@@ -211,3 +228,41 @@ export const previewAnnotations: StorybookConfig['previewAnnotations'] = async (
     .concat([renderer, join(__dirname, 'entry-preview-argtypes.js')])
     .concat(docsEnabled ? [join(__dirname, 'entry-preview-docs.js')] : []);
 };
+
+/**
+ * Component docs for AI agents (`npx storybook skills component-docs`) and the
+ * `docs.*` tools. Storybook only offers them when the framework provides a
+ * component manifest; ours is built from Stencil's `docs-json` output.
+ */
+export const isDocgenProviderEnabled = async (_existing: boolean, options: Options) =>
+  existsSync((await getDocsJson(options)).docsJsonPath);
+
+export const features = async (existing: object) => ({
+  ...existing,
+  componentsManifest: true,
+  // The plugin writes no snippet templates, so the Code panel keeps the snippet the preview renders.
+  experimentalLiveServerSnippets: false,
+});
+
+export const experimental_docgenProvider = async (existing: any[] = [], options: Options) => [
+  ...existing,
+  {
+    moduleSpecifier: DOCGEN_WORKER,
+    options: await getDocsJson(options),
+  },
+];
+
+export const experimental_manifests = async (existing: Record<string, unknown> = {}, options: Options) => {
+  const features = (await options.presets.apply('features')) as { docgenServer?: boolean; componentsManifest?: boolean };
+  return !features?.docgenServer || !features?.componentsManifest
+    ? existing
+    : { ...existing, components: { v: 0, components: {}, meta: { docgen: 'custom-elements-manifest', durationMs: 0 } } };
+};
+
+/** Story snippets (`docs show`). Only runs when our docgen worker is registered. */
+export const experimental_storyDocsProvider = (next: StoryDocsProvider, options: Options) =>
+  createWorkerGatedStoryDocsProvider({
+    label: 'Stencil',
+    docgenWorker: DOCGEN_WORKER,
+    build: async (input) => buildStoryDocs(await getDocsJson(options))(input),
+  })(next, options);

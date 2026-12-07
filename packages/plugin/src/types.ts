@@ -1,7 +1,19 @@
 import { JSX as StencilJSX, VNode } from '@stencil/core';
 import { StorybookConfigVite } from '@storybook/builder-vite';
 import type {
+  AddonTypes,
+  Meta as CsfMeta,
+  MetaInput,
+  MetaTypes,
+  Preview as CsfPreview,
+  Story as CsfStory,
+  StoryArgs,
+  TypedMetaArgKeys,
+  WithRenderArgs,
+} from 'storybook/internal/csf';
+import type {
   AnnotatedStoryFn,
+  ArgsStoryFn,
   Args,
   ComponentAnnotations,
   DecoratorFunction,
@@ -84,8 +96,54 @@ export type Decorator<TArgs = StrictArgs> = DecoratorFunction<StencilRenderer<TA
 export type Loader<TArgs = StrictArgs> = LoaderFunction<StencilRenderer<TArgs>, TArgs>;
 export type StoryContext<TArgs = StrictArgs> = GenericStoryContext<StencilRenderer<TArgs>, TArgs>;
 
+export interface StencilTypes extends StencilRenderer<Args> {}
+
+/** Stencil's `Preview` for CSF Factories, returned by `definePreview()`. */
+export interface StencilPreview<T extends AddonTypes> extends Omit<CsfPreview<StencilTypes & T>, 'meta' | 'type'> {
+  /** Adds types to the stories made from this preview, e.g. an arg only some components take. */
+  type<S>(): StencilPreview<T & S>;
+  /**
+   * Meta for a component. Give the component's props as the type argument:
+   * `preview.meta<JSX.MyComponent>({ component: MyComponent })`.
+   */
+  meta<
+    TArgs = Args,
+    Decorators extends DecoratorFunction<StencilTypes & T, any> = DecoratorFunction<StencilTypes & T, any>,
+    TMetaArgKeys extends PropertyKey = never,
+  >(
+    meta: { render?: ArgsStoryFn<StencilTypes & T, TArgs & T['args']> } & MetaInput<StencilTypes & T, TArgs, Decorators, TMetaArgKeys>,
+  ): StencilMeta<MetaTypes<StencilTypes & T, TArgs, Decorators, TMetaArgKeys>, TMetaArgKeys>;
+}
+
+/** Returned by `preview.meta()`; `meta.story()` makes a story. */
+export interface StencilMeta<T extends StencilTypes, TMetaArgKeys extends PropertyKey = never>
+  extends CsfMeta<T, TMetaArgKeys> {
+  story<TInput extends StoryAnnotations<T, T['args'], StoryArgs<T['args'], TMetaArgKeys>>>(
+    story: TInput,
+  ): StencilStory<T, TInput>;
+  /** Only when meta provides every required arg. */
+  story(..._args: Partial<T['args']> extends StoryArgs<T['args'], TMetaArgKeys> ? [] : [never]): StencilStory<T, {}>;
+  type<S>(): StencilMeta<T & S, TypedMetaArgKeys<TMetaArgKeys, S>>;
+}
+
+export interface StencilStory<T extends StencilTypes, TInput extends StoryAnnotations<T, T['args']>>
+  extends CsfStory<T, TInput> {}
+
 export type StorybookConfig = Omit<StorybookConfigBase, 'framework'> & {
-  framework: '@stencil/storybook-plugin' | { name: '@stencil/storybook-plugin' };
+  framework:
+    | '@stencil/storybook-plugin'
+    | {
+        name: '@stencil/storybook-plugin';
+        options?: {
+          /**
+           * Path to Stencil's `docs-json` output, relative to the project root. Used to
+           * give AI agents component docs (`npx storybook skills component-docs`).
+           *
+           * @default 'dist/custom-elements.json'
+           */
+          docsJson?: string;
+        };
+      };
 } & StorybookConfigVite;
 
 /**

@@ -9,6 +9,7 @@ export default defineConfig({
   entry: [
     './src/index.ts',
     './src/preset.ts',
+    './src/docgen-worker.ts',
     './src/entry-preview.ts',
     './src/entry-preview-docs.ts',
     './src/entry-preview-argtypes.ts',

@@ -10,7 +10,7 @@ import type {
 import { logger } from 'storybook/internal/client-logger';
 import type { ArgTypes } from 'storybook/internal/types';
 
-import { getCustomElements, isValidComponent, isValidMetaData } from '..';
+import { getCustomElements, isValidComponent, isValidMetaData } from '../framework-api';
 import { inferControlType, inferSBType, mapPropOptions } from './infer-type';
 
 interface DocsTag {

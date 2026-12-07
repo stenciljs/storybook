@@ -27,6 +27,7 @@
     "test": "run-s test.*",
     "test.example": "wdio run ./tests/wdio.conf.ts",
     "test.example-lazy": "wdio run ./tests/wdio.conf-lazy.ts",
+    "test.docs-skill": "node tests/docs-skill.check.mjs",
     "prettier": "npm run prettier.base -- --write",
     "prettier.base": "prettier --cache \"./({packages,tests}/**/*.{ts,tsx,js,jsx})|.github/(**/)?*.(yml|yaml)|*.js\"",
     "prettier.dry-run": "npm run prettier.base -- --list-different"
@@ -47,7 +48,7 @@
   "packageManager": "pnpm@10.10.0",
   "prettier": "@ionic/prettier-config",
   "volta": {
-    "node": "22.2.0",
+    "node": "22.13.1",
     "npm": "10.8.1"
   }
 }
