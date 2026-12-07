@@ -7,7 +7,8 @@ function getPropInput(label: string, inputTagName = 'textarea') {
 
 async function setPropInput(label: string, value: string, inputTagName = 'textarea') {
   const input = getPropInput(label, inputTagName);
-  await input.click();
+  // focus via JS: Storybook 11's floating Save/Reset bar can intercept real clicks on lower controls
+  await browser.execute((el) => (el as HTMLElement).focus(), await input);
   await browser.keys([Key.Ctrl, 'a']);
   await browser.keys([Key.Backspace]);
   await input.setValue(value);
