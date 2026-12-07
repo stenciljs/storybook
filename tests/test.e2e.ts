@@ -70,4 +70,13 @@ describe('StencilJS Storybook', () => {
     await expect($('my-slotted')).toBeExisting();
     await expect($('my-slotted')).toMatchSnapshot();
   });
+
+  it('should render a CSF Factories story (definePreview)', async () => {
+    await browser.url(`/?path=/story/mycomponentfactory--primary`);
+    await browser.pause(3000);
+    await browser.switchFrame(() => Boolean(document.querySelector('my-component')));
+
+    await expect($('my-component')).toBeExisting();
+    expect(await $('my-component').getHTML()).toContain('John Michael Doe');
+  });
 });

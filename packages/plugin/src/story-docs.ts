@@ -88,7 +88,10 @@ export const buildStoryDocs =
             doc.warning = noSnippetWarning([]);
           }
         } catch (e) {
-          doc.error = { name: e instanceof Error ? e.name : 'Error', message: e instanceof Error ? e.message : String(e) };
+          doc.error = {
+            name: e instanceof Error ? e.name : 'Error',
+            message: e instanceof Error ? e.message : String(e),
+          };
         }
         return [story.id, doc];
       }),

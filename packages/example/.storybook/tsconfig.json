@@ -16,6 +16,7 @@
   "include": [
     "../src/**/*.stories.ts",
     "../src/**/*.stories.tsx",
+    "../stories/*.stories.tsx",
     "../src/**/*.stories.mdx",
     "**/*.ts",
     "**/*.tsx",
