@@ -1,8 +1,8 @@
 import { h } from '@stencil/core';
 import { simulateDOMContentLoaded, simulatePageLoad } from 'storybook/preview-api';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderToCanvas } from './render';
+import { COMPONENT_READY_TIMEOUT_MS, renderToCanvas } from './render';
 import { TestLazy, TestProbe } from './test-utils';
 
 vi.mock('storybook/preview-api', () => ({
@@ -232,6 +232,41 @@ describe('renderToCanvas', () => {
       TestLazy.resolveReady?.();
       await pending;
       expect(resolved).toBe(true);
+    });
+
+    describe('when componentOnReady never settles', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+        vi.mocked(console.warn).mockRestore();
+      });
+
+      it('resolves after the timeout and names the component in a warning', async () => {
+        let resolved = false;
+        const pending = renderStory(() => h('test-lazy', null), { forceRemount: true }).then(() => (resolved = true));
+
+        await vi.advanceTimersByTimeAsync(COMPONENT_READY_TIMEOUT_MS - 1);
+        expect(resolved).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(1);
+        await pending;
+        expect(resolved).toBe(true);
+        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('<test-lazy>'));
+      });
+
+      it('clears the timeout and does not warn when components get ready in time', async () => {
+        const pending = renderStory(() => h('test-lazy', null), { forceRemount: true });
+        await vi.advanceTimersByTimeAsync(10);
+
+        TestLazy.resolveReady?.();
+        await pending;
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(console.warn).not.toHaveBeenCalled();
+      });
     });
   });
 

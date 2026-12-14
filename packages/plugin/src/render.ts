@@ -166,18 +166,49 @@ function clearCanvas(canvasElement: HTMLElement) {
   canvasElement.replaceChildren();
 }
 
+/** How long a render waits for `componentOnReady()` before going on without it. */
+export const COMPONENT_READY_TIMEOUT_MS = 5000;
+
 /**
  * Waits for every Stencil component under `root` to finish loading. Elements
  * that aren't Stencil components (or aren't upgraded yet) have no
  * `componentOnReady` and are skipped.
+ *
+ * `componentOnReady()` can stay pending forever, e.g. when a lazy component's
+ * chunk fails to load or `componentWillLoad` returns a promise that never
+ * settles. The wait is capped so such a story still renders, and its play
+ * function still runs, instead of hanging.
  */
 async function whenComponentsReady(root: Element) {
+  const notReady = new Set<Element>();
   const pending: Promise<unknown>[] = [];
   root.querySelectorAll('*').forEach((el) => {
     const ready = (el as { componentOnReady?: () => Promise<unknown> }).componentOnReady;
     if (typeof ready === 'function') {
-      pending.push(ready.call(el));
+      notReady.add(el);
+      pending.push(Promise.resolve(ready.call(el)).finally(() => notReady.delete(el)));
     }
   });
-  await Promise.allSettled(pending);
+  if (pending.length === 0) {
+    return;
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, COMPONENT_READY_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([Promise.allSettled(pending), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (notReady.size > 0) {
+    const tags = [...new Set([...notReady].map((el) => `<${el.localName}>`))].join(', ');
+    console.warn(
+      `[@stencil/storybook-plugin] ${tags} did not become ready within ${COMPONENT_READY_TIMEOUT_MS / 1000}s ` +
+        '(componentOnReady() never settled). Rendering the story without waiting for it. ' +
+        'Check for a component chunk that failed to load or a componentWillLoad() promise that never settles.',
+    );
+  }
 }
