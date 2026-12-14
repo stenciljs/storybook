@@ -59,13 +59,20 @@ type CanvasState = { kind: 'vdom'; root: VdomRoot } | { kind: 'string'; html: st
 const canvases = new WeakMap<HTMLElement, CanvasState>();
 
 /**
+ * Args of the last vnode render per canvas. Patching sets a cleared prop to
+ * `undefined`; only a remount gives it its `@Prop()` default back.
+ */
+const lastArgs = new WeakMap<HTMLElement, Record<string, unknown>>();
+
+/**
  * Renders a story into its canvas.
  *
  * Args changes arrive with `forceRemount: false`; for vnode output we then
  * patch the existing tree so the component keeps its identity, internal state
  * and focus, and its load lifecycle doesn't run again. The tree is rebuilt only
- * when Storybook asks for it (`forceRemount`: story change, the Remount button)
- * or when the kind of story output changes.
+ * when Storybook asks for it (`forceRemount`: story change, the Remount button),
+ * when the kind of story output changes, or when an arg that had a value is
+ * cleared (so the prop falls back to its default instead of `undefined`).
  *
  * Resolves once every Stencil component in the story reports
  * `componentOnReady()`, so play functions and anything waiting on the render
@@ -124,7 +131,14 @@ export async function renderToCanvas(
 
   // Stencil vnode (or an array of them, e.g. from a fragment).
   let state = previous;
-  const reuse = !forceRemount && state?.kind === 'vdom' && state.root.container.parentNode === canvasElement;
+  // Storybook deletes the key when an arg is reset; a control can also set it
+  // to `undefined`. Either way the prop should get its default back.
+  const args = (storyContext.args ?? {}) as Record<string, unknown>;
+  const argCleared = Object.entries(lastArgs.get(canvasElement) ?? {}).some(
+    ([key, value]) => value !== undefined && args[key] === undefined,
+  );
+  const reuse =
+    !forceRemount && !argCleared && state?.kind === 'vdom' && state.root.container.parentNode === canvasElement;
   if (!reuse || state?.kind !== 'vdom') {
     clearCanvas(canvasElement);
     const container = document.createElement('div');
@@ -132,6 +146,7 @@ export async function renderToCanvas(
     state = { kind: 'vdom', root: createVdomRoot(container) };
     canvases.set(canvasElement, state);
   }
+  lastArgs.set(canvasElement, { ...args });
 
   state.root.patch(result);
   if (!reuse) {
@@ -147,6 +162,7 @@ function clearCanvas(canvasElement: HTMLElement) {
     state.root.unmount();
   }
   canvases.delete(canvasElement);
+  lastArgs.delete(canvasElement);
   canvasElement.replaceChildren();
 }
 

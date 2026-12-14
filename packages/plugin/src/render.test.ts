@@ -10,13 +10,13 @@ vi.mock('storybook/preview-api', () => ({
   simulateDOMContentLoaded: vi.fn(),
 }));
 
-function context(storyFn: () => unknown, forceRemount: boolean) {
+function context(storyFn: () => unknown, forceRemount: boolean, args?: Record<string, unknown>) {
   return {
     storyFn,
     showMain: vi.fn(),
     showError: vi.fn(),
     forceRemount,
-    storyContext: { component: undefined },
+    storyContext: { component: undefined, args },
     name: 'Story',
     title: 'Component',
   } as any;
@@ -29,6 +29,12 @@ describe('renderToCanvas', () => {
     const ctx = context(storyFn, forceRemount);
     return renderToCanvas(ctx, canvas).then((teardown) => ({ ctx, teardown }));
   };
+  /** Like the plugin's default `render`: `<test-probe {...args}>`, with the same args in the story context. */
+  const renderArgs = (args: Record<string, unknown>, { forceRemount = false } = {}) =>
+    renderToCanvas(
+      context(() => h('test-probe', { ...args }), forceRemount, args),
+      canvas,
+    );
   const probe = () => canvas.querySelector('test-probe') as TestProbe;
 
   beforeEach(() => {
@@ -80,14 +86,47 @@ describe('renderToCanvas', () => {
       expect(probe().hasAttribute('items')).toBe(false);
     });
 
-    it('clears a prop when its arg is removed', async () => {
-      await renderStory(() => h('test-probe', { label: 'one', disabled: true }), { forceRemount: true });
+    it('patches when args change to other values', async () => {
+      await renderArgs({ label: 'one', disabled: true }, { forceRemount: true });
       const first = probe();
 
-      await renderStory(() => h('test-probe', { label: 'one' }));
+      await renderArgs({ label: 'two', disabled: false });
 
       expect(probe()).toBe(first);
-      expect(first.disabled).toBeUndefined();
+      expect(first.label).toBe('two');
+      expect(first.disabled).toBe(false);
+    });
+
+    it('remounts when an arg is removed, so the prop gets its default back', async () => {
+      await renderArgs({ label: 'one', disabled: true }, { forceRemount: true });
+      const first = probe();
+
+      await renderArgs({ label: 'one' });
+
+      expect(probe()).not.toBe(first);
+      expect(canvas.querySelectorAll('test-probe')).toHaveLength(1);
+      // never set on the new element, so a Stencil component keeps its @Prop() default
+      expect(probe().propSets).not.toContain('disabled');
+      expect(probe().label).toBe('one');
+    });
+
+    it('remounts when an arg is set to undefined', async () => {
+      await renderArgs({ label: 'one', disabled: true }, { forceRemount: true });
+      const first = probe();
+
+      await renderArgs({ label: 'one', disabled: undefined });
+
+      expect(probe()).not.toBe(first);
+    });
+
+    it('does not remount for an arg that was already undefined', async () => {
+      await renderArgs({ label: 'one', disabled: undefined }, { forceRemount: true });
+      const first = probe();
+
+      await renderArgs({ label: 'two' });
+
+      expect(probe()).toBe(first);
+      expect(first.label).toBe('two');
     });
 
     it('patches through wrapper markup from decorators and custom render functions', async () => {
