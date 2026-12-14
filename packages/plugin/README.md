@@ -54,6 +54,51 @@ This will automatically populate:
 - Slots documentation
 - CSS custom properties
 
+## Component docs for AI agents
+
+Storybook 11 ships a `component-docs` skill (`npx storybook skills component-docs`) that lets an AI agent look up your components' props, events and slots. The plugin feeds it from Stencil's `docs-json` output, so add that output target to `stencil.config.ts`:
+
+```ts
+outputTargets: [{ type: 'docs-json', file: 'dist/custom-elements.json' }],
+```
+
+The plugin looks for `dist/custom-elements.json` by default. If you write it elsewhere, point to it (relative to the project root) in `.storybook/main.ts`:
+
+```ts
+framework: { name: '@stencil/storybook-plugin', options: { docsJson: 'dist/docs.json' } },
+```
+
+Each story also gets a code snippet: its `parameters.docs.source.code` or `render` function as written, or otherwise an element built from the story's literal args (`<my-component first="Jane"></my-component>`). Args the plugin cannot print this way are listed in a warning.
+
+These snippets are for AI agents (`docs show`) and are static. `parameters.slots` are printed as children (`default` as is, any other key in a `slot="key"` element), when they are strings or JSX. A story with a `render` function returns the function as written, with `{...args}` unfilled. The Code panel in the Storybook UI is separate and keeps following the controls and slots.
+
+Rebuild Stencil to refresh the docs. Without the file, the skill reports that there are no component docs.
+
+## CSF Factories
+
+Use `definePreview` in `.storybook/preview.ts` and write stories with `preview.meta()` and `meta.story()`:
+
+```ts
+// .storybook/preview.ts
+import { definePreview } from '@stencil/storybook-plugin';
+
+export default definePreview({ addons: [], parameters: { layout: 'centered' } });
+```
+
+```tsx
+// my-component.stories.tsx
+import preview from '../.storybook/preview';
+import type { JSX } from './components';
+
+const meta = preview.meta<JSX.MyComponent>({ component: 'my-component' });
+
+export const Primary = meta.story({ args: { first: 'John' } });
+```
+
+Give the component's props as the type argument of `meta()`.
+
+Stories import the preview file, and the preview imports `dist/custom-elements.json`. A story under Stencil's `src` is compiled by Stencil, which would then need that file before it has written it. Keep factory stories outside `src` (the examples use a `stories` folder and add it to `stories` in `main.ts`).
+
 ## Usage
 
 A basic story will look like this:
