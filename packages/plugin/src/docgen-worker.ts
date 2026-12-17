@@ -9,9 +9,10 @@
 import { relative, resolve } from 'path';
 import type { JsonDocsComponent } from '@stencil/core/internal';
 import { getComponentIdFromEntry, getStoryImportPathFromEntry } from 'storybook/internal/common';
-import type { DocgenMiddleware, DocgenPayload } from 'storybook/internal/types';
+import type { DocgenMiddleware, DocgenPayload, DocgenProviderInput } from 'storybook/internal/types';
 import { extractArgTypesFromElements } from './docs/custom-elements';
 import { parseStoryFile, readDocsJson, resolveComponent } from './docgen-shared';
+import { middlewareForOneOrList } from './provider-list';
 
 export interface DocgenWorkerOptions {
   /** Absolute path to the Stencil `docs-json` output. */
@@ -61,10 +62,14 @@ const buildApiDescription = (c: JsonDocsComponent) =>
     .join('\n')
     .trim();
 
-export const createDocgenProvider =
-  ({ docsJsonPath, rootDir }: DocgenWorkerOptions): DocgenMiddleware =>
-  (next) =>
-  async (input) => {
+type ExtractDocgen = (input: DocgenProviderInput) => Promise<DocgenPayload | undefined>;
+
+/**
+ * Works per input. Storybook 11.0.8+ calls with a list; `middlewareForOneOrList`
+ * fans it out, so this body stays the same for both API shapes.
+ */
+export const createDocgenProvider = ({ docsJsonPath, rootDir }: DocgenWorkerOptions): DocgenMiddleware =>
+  middlewareForOneOrList((next: ExtractDocgen): ExtractDocgen => async (input) => {
     const storyPath = getStoryImportPathFromEntry(input.entry);
     const docs = readDocsJson(docsJsonPath);
     if (!storyPath || !docs) return next(input);
@@ -98,4 +103,4 @@ export const createDocgenProvider =
       // every entry mapped by extractArgTypesFromElements sets `name`
       argTypes: (extractArgTypesFromElements(found.tag, docs) ?? undefined) as DocgenPayload['argTypes'],
     } satisfies DocgenPayload;
-  };
+  });

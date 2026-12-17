@@ -11,7 +11,8 @@ import { fileURLToPath } from 'url';
 import type { HmrContext, Plugin, ViteDevServer } from 'vite';
 import { mergeConfig } from 'vite';
 import { createWorkerGatedStoryDocsProvider } from 'storybook/internal/core-server';
-import type { Options, StoryDocsProvider } from 'storybook/internal/types';
+import type { Options, StoryDocsProvider, StoryDocsProviderInput } from 'storybook/internal/types';
+import { forOneOrList } from './provider-list';
 import { buildStoryDocs } from './story-docs';
 import { StorybookConfig } from './types';
 
@@ -264,5 +265,6 @@ export const experimental_storyDocsProvider = (next: StoryDocsProvider, options:
   createWorkerGatedStoryDocsProvider({
     label: 'Stencil',
     docgenWorker: DOCGEN_WORKER,
-    build: async (input) => buildStoryDocs(await getDocsJson(options))(input),
+    // Storybook 11.0.8+ passes a list of inputs and wants one settled result each.
+    build: forOneOrList(async (input: StoryDocsProviderInput) => buildStoryDocs(await getDocsJson(options))(input)),
   })(next, options);
