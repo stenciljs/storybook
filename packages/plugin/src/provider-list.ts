@@ -19,7 +19,14 @@ export const forOneOrList =
   (inputs: TInput | readonly TInput[]) =>
     isList(inputs) ? Promise.allSettled(inputs.map((input) => one(input))) : one(inputs);
 
-/** For a middleware over one input, such as a docgen provider. */
+/**
+ * For a middleware over one input, such as a docgen provider.
+ *
+ * With a list, the inputs the middleware hands to `next` are sent on in one
+ * list rather than one call each, so the next provider keeps its batching.
+ * A batch goes out once no input is still running middleware code: each one
+ * has either settled or is waiting on `next`.
+ */
 export const middlewareForOneOrList =
   <TInput, TOutput>(
     middleware: (next: (input: TInput) => Promise<TOutput>) => (input: TInput) => Promise<TOutput>,
@@ -29,10 +36,65 @@ export const middlewareForOneOrList =
     if (!isList(inputs)) {
       return middleware(next)(inputs);
     }
-    const one = middleware(async (input) => {
-      const [result] = await next([input]);
-      if (result.status === 'rejected') throw result.reason;
-      return result.value;
-    });
-    return Promise.allSettled(inputs.map((input) => one(input)));
+
+    type Waiting = { input: TInput; resolve: (value: TOutput) => void; reject: (reason: unknown) => void };
+    let queue: Waiting[] = [];
+    // Inputs running middleware code now, so they may still call `next`.
+    let busy = inputs.length;
+
+    const flush = () => {
+      if (busy > 0 || queue.length === 0) return;
+      const batch = queue;
+      queue = [];
+      Promise.resolve()
+        .then(() => next(batch.map((waiting) => waiting.input)))
+        .then(
+          (results: readonly PromiseSettledResult<TOutput>[] | undefined) =>
+            batch.forEach((waiting, i) => {
+              const result = results?.[i];
+              if (!result) {
+                waiting.reject(
+                  new Error(
+                    `The next provider answered ${batch.length} input(s) with ${results?.length ?? 0} result(s); input ${i} has none.`,
+                  ),
+                );
+              } else if (result.status === 'rejected') {
+                waiting.reject(result.reason);
+              } else {
+                waiting.resolve(result.value);
+              }
+            }),
+          (error: unknown) => batch.forEach((waiting) => waiting.reject(error)),
+        );
+    };
+
+    const one = middleware(
+      (input) =>
+        new Promise<TOutput>((resolve, reject) => {
+          queue.push({
+            input,
+            resolve: (value) => {
+              busy++;
+              resolve(value);
+            },
+            reject: (reason) => {
+              busy++;
+              reject(reason);
+            },
+          });
+          busy--;
+          flush();
+        }),
+    );
+
+    return Promise.allSettled(
+      inputs.map((input) =>
+        Promise.resolve()
+          .then(() => one(input))
+          .finally(() => {
+            busy--;
+            flush();
+          }),
+      ),
+    );
   };

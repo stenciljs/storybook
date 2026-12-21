@@ -266,5 +266,10 @@ export const experimental_storyDocsProvider = (next: StoryDocsProvider, options:
     label: 'Stencil',
     docgenWorker: DOCGEN_WORKER,
     // Storybook 11.0.8+ passes a list of inputs and wants one settled result each.
-    build: forOneOrList(async (input: StoryDocsProviderInput) => buildStoryDocs(await getDocsJson(options))(input)),
+    // Look up the docs-json location once per call, not once per input.
+    build: (inputs: StoryDocsProviderInput | readonly StoryDocsProviderInput[]) => {
+      const docsJson = getDocsJson(options);
+      docsJson.catch(() => {}); // Each input still sees the error; this stops an unhandled rejection on an empty list.
+      return forOneOrList(async (input: StoryDocsProviderInput) => buildStoryDocs(await docsJson)(input))(inputs);
+    },
   })(next, options);

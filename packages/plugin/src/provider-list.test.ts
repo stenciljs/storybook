@@ -49,8 +49,48 @@ describe('middlewareForOneOrList', () => {
       { status: 'fulfilled', value: 'ours 2' },
       { status: 'rejected', reason: new Error('downstream') },
     ]);
-    expect(next).toHaveBeenCalledWith([1]);
-    expect(next).toHaveBeenCalledWith([5]);
-    expect(next).toHaveBeenCalledTimes(2);
+    expect(next).toHaveBeenCalledWith([1, 5]);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for inputs still running middleware code before calling `next`', async () => {
+    const slow = middlewareForOneOrList(
+      (next: (n: number) => Promise<string>) => async (n: number) => {
+        await new Promise((resolve) => setTimeout(resolve, n));
+        return next(n);
+      },
+    );
+    const next = vi.fn(async (ns: readonly number[]) => ns.map((n) => ({ status: 'fulfilled', value: `next ${n}` }) as const));
+    await expect(slow(next)([20, 1, 10])).resolves.toEqual([
+      { status: 'fulfilled', value: 'next 20' },
+      { status: 'fulfilled', value: 'next 1' },
+      { status: 'fulfilled', value: 'next 10' },
+    ]);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith([1, 10, 20]);
+  });
+
+  it('rejects an input that `next` gives no result for', async () => {
+    const next = vi.fn(async () => []);
+    const results = await middleware(next)([1, 2]);
+    expect(results[0]).toEqual({ status: 'rejected', reason: expect.any(Error) });
+    expect(results[0].reason.message).toMatch('answered 1 input(s) with 0 result(s)');
+    expect(results[1]).toEqual({ status: 'fulfilled', value: 'ours 2' });
+  });
+
+  it('rejects every waiting input when `next` throws', async () => {
+    const next = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    await expect(middleware(next)([1, 3])).resolves.toEqual([
+      { status: 'rejected', reason: new Error('boom') },
+      { status: 'rejected', reason: new Error('boom') },
+    ]);
+  });
+
+  it('answers an empty list without calling `next`', async () => {
+    const next = vi.fn();
+    await expect(middleware(next)([])).resolves.toEqual([]);
+    expect(next).not.toHaveBeenCalled();
   });
 });
